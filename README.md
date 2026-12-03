@@ -56,6 +56,31 @@ Event deletion uses a tombstone so delayed cleanup can recover the event's parti
 
 Create a Cloudinary account and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the backend environment. Upload uses the server SDK with signed server credentials. Without credentials, upload returns a clear configuration error; image-less events still work. Uploaded assets are public Cloudinary URLs. Asset retention/deletion policies should be configured for your deployment.
 
+## Email invitations
+
+The event's owning team can invite anyone by email from **Invited users** on the event page. Guests can belong to either team or register a new account. Invitations never change a user's team or grant event-editing permissions.
+
+Set these backend environment values, then restart the API:
+
+```dotenv
+SMTP_HOST=smtp.your-provider.example
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-smtp-user
+SMTP_PASSWORD=your-smtp-password
+SMTP_FROM=Ever After <events@yourdomain.com>
+```
+
+Use a sender verified by your provider. Port 587 uses required STARTTLS; port 465 uses `SMTP_SECURE=true`. Credentials stay on the backend. In hosted environments, set these values on the backend service, not the frontend. Missing SMTP configuration produces an explicit error; invitations are never reported as sent without SMTP acceptance. SMTP acceptance does not guarantee inbox delivery. Failed deliveries are shown on the event page and can be retried manually. There is no automatic email retry worker or bounce tracking.
+
+Emails include the event name, description, start/end dates, timezone, venue/map link, hosting team, reminder timing, and a **Join event** button, with HTML and plain-text versions. The button opens an invitation page; a signed-in recipient joins automatically. Otherwise, the page offers sign-in/registration and preserves the invitation in that browser tab's session storage. The signed link is bound to the invited email address and expires after seven days or at the event's end, whichever comes first. Opening a GET link does not accept an invitation; acceptance requires an authenticated, trusted-origin POST. A different signed-in account is prompted to switch accounts.
+
+Repeat invitations resend the existing invitation after a one-minute cooldown, with a maximum of ten send requests per minute per rate-limit tracker. Concurrent sends are deduplicated by a unique `(eventId, email)` index and an atomic cooldown check. Earlier unexpired links remain usable. Already-joined users cannot be invited again; users who leave can be reinvited. **Joined users** shows active participants; **Invited users** shows invitees who are not currently joined, including failed email attempts. Recipient emails are visible only to the event's owning team.
+
+Accepting uses the existing join operation, so joined-event lists, in-app reminders, wishlist reminders, and connected Google Calendar synchronization keep their existing behavior. Reminders are not sent by email; email is used for invitations only.
+
+API: `POST /events/:id/invitations` with `{ email }` (also resends), `GET /events/:id/invitations`, and `POST /invitations/accept` with `{ token }`.
+
 ## Commands
 
 ```sh

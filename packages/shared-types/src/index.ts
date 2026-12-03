@@ -30,6 +30,16 @@ export interface Participant {
   syncStatus: SyncStatus;
   joinedAt: string;
 }
+export interface EventInvitation {
+  _id: string;
+  fullName: string;
+  team?: Team;
+  email?: string;
+  deliveryStatus: "SENDING" | "SENT" | "FAILED";
+  lastSentAt?: string;
+  resendAvailableAt: string | null;
+  sendCount: number;
+}
 export interface WeddingEvent {
   _id: string;
   title: string;
