@@ -148,6 +148,7 @@ test("owning team sends invitations and sees one recipient with a resend cooldow
     });
   });
   await page.goto(`/events/${eventId}`);
+  await page.getByLabel("Delivery method").selectOption("email");
   await page.getByLabel("Invite by email").fill("guest@example.com");
   await page
     .getByRole("button", { name: "Send invitation", exact: true })

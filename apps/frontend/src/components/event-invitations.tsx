@@ -18,6 +18,7 @@ export function EventInvitations({
 }) {
   const client = useQueryClient();
   const [email, setEmail] = useState("");
+  const [delivery, setDelivery] = useState<"in-app" | "email">("in-app");
   const [now, setNow] = useState(0);
   useEffect(() => {
     setNow(Date.now());
@@ -30,14 +31,24 @@ export function EventInvitations({
     refetchInterval: 15000,
   });
   const send = useMutation({
-    mutationFn: (address: string) =>
+    mutationFn: ({
+      address,
+      channel,
+    }: {
+      address: string;
+      channel: "in-app" | "email";
+    }) =>
       api(
-        `/events/${eventId}/invitations`,
+        `/events/${eventId}/invitations${channel === "in-app" ? "/in-app" : ""}`,
         json("POST", { email: address.trim().toLowerCase() }),
       ),
-    onSuccess: () => {
+    onSuccess: (_result, { channel }) => {
       setEmail("");
-      toast.success("Invitation email sent");
+      toast.success(
+        channel === "in-app"
+          ? "In-app invitation sent"
+          : "Invitation email sent",
+      );
     },
     onError: (error: Error) => toast.error(error.message),
     onSettled: () =>
@@ -55,12 +66,29 @@ export function EventInvitations({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            send.mutate(email);
+            send.mutate({ address: email, channel: delivery });
           }}
           className="invitation-form"
         >
           <label className="field">
-            <span>Invite by email</span>
+            <span>Delivery method</span>
+            <select
+              value={delivery}
+              disabled={send.isPending}
+              onChange={(event) =>
+                setDelivery(event.target.value as "in-app" | "email")
+              }
+            >
+              <option value="in-app">In-app invitation</option>
+              <option value="email">Email invitation</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>
+              {delivery === "in-app"
+                ? "Guest’s account email"
+                : "Invite by email"}
+            </span>
             <input
               type="email"
               required
@@ -72,14 +100,17 @@ export function EventInvitations({
             />
           </label>
           <p className="muted text-sm">
-            Invite anyone from either team. New guests can create an account
-            before joining.
+            {delivery === "in-app"
+              ? "Your guest will find this in Invitations after signing in with this email. New guests can register with the same address. No email will be sent."
+              : "Invite anyone from either team by email. New guests can create an account before joining."}
           </p>
           <Button type="submit" disabled={send.isPending}>
             {send.isPending ? "Sending invitation…" : "Send invitation"}
           </Button>
           <p className="muted text-sm">
-            You can resend after one minute. Each guest appears only once.
+            {delivery === "in-app"
+              ? "Each guest appears only once, even if you invite them again."
+              : "You can resend after one minute. Each guest appears only once."}
           </p>
         </form>
       )}
@@ -111,21 +142,25 @@ export function EventInvitations({
               {invitation.team
                 ? `Team ${invitation.team === "BRIDE" ? "Bride" : "Groom"} · `
                 : ""}
-              {invitation.deliveryStatus === "SENT"
-                ? "Invited · not joined yet"
-                : invitation.deliveryStatus === "FAILED"
-                  ? "Email failed · not joined"
-                  : seconds
-                    ? "Sending email…"
-                    : "Delivery unconfirmed · can resend"}
+              {invitation.inApp
+                ? "Invited in app · not joined yet"
+                : invitation.deliveryStatus === "SENT"
+                  ? "Invited · not joined yet"
+                  : invitation.deliveryStatus === "FAILED"
+                    ? "Email failed · not joined"
+                    : seconds
+                      ? "Sending email…"
+                      : "Delivery unconfirmed · can resend"}
             </small>
-            {canInvite && invitation.email && !ended && (
+            {canInvite && invitation.email && !ended && !invitation.inApp && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={send.isPending || seconds > 0}
-                onClick={() => send.mutate(invitation.email!)}
+                onClick={() =>
+                  send.mutate({ address: invitation.email!, channel: "email" })
+                }
               >
                 {seconds > 0 ? `Resend in ${seconds}s` : "Resend invitation"}
               </Button>

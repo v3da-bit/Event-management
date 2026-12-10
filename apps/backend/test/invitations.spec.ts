@@ -117,6 +117,117 @@ describe("Event email invitations with real MongoDB", () => {
     jest.restoreAllMocks();
   });
 
+  const inviteInApp = (email: string, cookies = host) =>
+    call("post", `/events/${eventId}/invitations/in-app`, cookies).send({
+      email,
+    });
+
+  it("creates private in-app invitations without any email configuration, accepts once and queues participation", async () => {
+    mailer.assertConfigured.mockImplementation(() => {
+      throw new ServiceUnavailableException("No mail provider");
+    });
+    await inviteInApp("BRIDE@example.com").expect(201);
+    await inviteInApp("bride@example.com").expect(201);
+    expect(
+      await invitations.countDocuments({ eventId, email: "bride@example.com" }),
+    ).toBe(1);
+    expect(mailer.assertConfigured).not.toHaveBeenCalled();
+    expect(mailer.send).not.toHaveBeenCalled();
+    const inbox = await call("get", "/invitations", bride).expect(200);
+    const invitation = inbox.body.find((row: any) => row.event._id === eventId);
+    expect(invitation).toMatchObject({
+      inviterName: "host",
+      event: { title: "A celebration for everyone", team: "GROOM" },
+    });
+    const id = invitation._id;
+    const otherInbox = await call("get", "/invitations", groom).expect(200);
+    expect(otherInbox.body.some((row: any) => row._id === id)).toBe(false);
+    await call("get", "/invitations").expect(401);
+    await call("post", `/invitations/${id}/accept`, groom).expect(400);
+    await call("post", `/invitations/${id}/accept`).expect(401);
+    await call("post", `/invitations/${id}/accept`, bride)
+      .set("Origin", "https://untrusted.example")
+      .expect(403);
+    await call("post", `/invitations/${id}/accept`, bride).expect(201);
+    await call("post", `/invitations/${id}/accept`, bride).expect(201);
+    const participants = await call(
+      "get",
+      `/events/${eventId}/participants`,
+      host,
+    ).expect(200);
+    expect(
+      participants.body.filter(
+        (row: any) => row.userId.fullName === "bride",
+      ),
+    ).toHaveLength(1);
+    const after = await call("get", "/invitations", bride).expect(200);
+    expect(after.body.some((row: any) => row._id === id)).toBe(false);
+    expect((await invitations.findById(id)).acceptedAt).toBeTruthy();
+    await inviteInApp("bride@example.com").expect(409);
+  });
+
+  it("allows an in-app invitation to appear after registration with the invited address", async () => {
+    await inviteInApp("later-guest@example.com").expect(201);
+    const later = await register("later-guest@example.com", "BRIDE");
+    const inbox = await call("get", "/invitations", later).expect(200);
+    expect(inbox.body).toHaveLength(1);
+    expect(inbox.body[0].event._id).toBe(eventId);
+    await call(
+      "post",
+      `/invitations/${inbox.body[0]._id}/accept`,
+      later,
+    ).expect(201);
+  });
+
+  it("restricts in-app creation to the owning team and validates the recipient", async () => {
+    await inviteInApp("groom@example.com", bride).expect(403);
+    await inviteInApp("invalid-email").expect(400);
+    await call("post", `/events/${eventId}/invitations/in-app`)
+      .send({ email: "bride@example.com" })
+      .expect(401);
+    await call("post", `/invitations/invalid/accept`, bride).expect(400);
+    await invite("bride@example.com").expect(201);
+    const emailOnly = await invitations.findOne({
+      eventId,
+      email: "bride@example.com",
+    });
+    await call("post", `/invitations/${emailOnly._id}/accept`, bride).expect(
+      400,
+    );
+  });
+
+  it("hides ended and deleted events and refuses accepting their invitations", async () => {
+    await inviteInApp("bride@example.com").expect(201);
+    const invitation = await invitations.findOne({
+      eventId,
+      email: "bride@example.com",
+    });
+    const events = app.get<Model<any>>(getModelToken("Event"));
+    await events.updateOne(
+      { _id: eventId },
+      { endDate: new Date(Date.now() - 1000) },
+    );
+    let inbox = await call("get", "/invitations", bride).expect(200);
+    expect(
+      inbox.body.some((row: any) => row._id === String(invitation._id)),
+    ).toBe(false);
+    await call("post", `/invitations/${invitation._id}/accept`, bride).expect(
+      400,
+    );
+    await inviteInApp("groom@example.com").expect(400);
+    await events.updateOne(
+      { _id: eventId },
+      { endDate: new Date(Date.now() + 60000), deletedAt: new Date() },
+    );
+    inbox = await call("get", "/invitations", bride).expect(200);
+    expect(
+      inbox.body.some((row: any) => row._id === String(invitation._id)),
+    ).toBe(false);
+    await call("post", `/invitations/${invitation._id}/accept`, bride).expect(
+      404,
+    );
+  });
+
   it("invites either team and unregistered addresses; restricts sending to the owning team", async () => {
     await invite("bride@example.com", bride).expect(403);
     await call("post", `/events/${eventId}/invitations`)

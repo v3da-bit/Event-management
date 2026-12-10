@@ -146,4 +146,134 @@ describe("Invitation mail transport", () => {
   it("still rejects an unconfigured mailer", () => {
     expect(() => mailer({}).assertConfigured()).toThrow("not configured");
   });
+  const gmailSettings = {
+    ...settings,
+    GMAIL_CLIENT_ID: "gmail-client",
+    GMAIL_CLIENT_SECRET: "gmail-secret",
+    GMAIL_REFRESH_TOKEN: "gmail-refresh-secret",
+    GMAIL_FROM: "sender@gmail.com",
+  };
+  const tokenResponse = () =>
+    new Response(JSON.stringify({ access_token: "gmail-access-secret" }));
+
+  it("sends MIME over Gmail HTTPS before Resend or SMTP, preserving the invitation", async () => {
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "gmail-message" })),
+      );
+    await mailer(gmailSettings).send("guest@example.com", data);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [tokenUrl, tokenOptions] = fetchMock.mock.calls[0];
+    expect(tokenUrl).toBe("https://oauth2.googleapis.com/token");
+    expect(Object.fromEntries(tokenOptions.body)).toEqual({
+      client_id: "gmail-client",
+      client_secret: "gmail-secret",
+      refresh_token: "gmail-refresh-secret",
+      grant_type: "refresh_token",
+    });
+    const [url, options] = fetchMock.mock.calls[1];
+    expect(url).toBe(
+      "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+    );
+    expect(options.headers.Authorization).toBe("Bearer gmail-access-secret");
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    const raw = JSON.parse(options.body).raw;
+    expect(raw).toMatch(/^[A-Za-z0-9_-]+$/);
+    const mime = Buffer.from(raw, "base64url").toString("utf8");
+    expect(mime).toContain("From: sender@gmail.com");
+    expect(mime).toContain("To: guest@example.com");
+    expect(mime).toContain("Subject: You're invited: Wedding");
+    expect(mime).toContain("multipart/alternative");
+    expect(mime).toContain("text/plain; charset=utf-8");
+    expect(mime).toContain("text/html; charset=utf-8");
+    expect(mime.replace(/=\r\n/g, "")).toContain(data.joinUrl);
+    expect(smtpMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_FROM"])(
+    "fails closed when Gmail is selected but %s is missing",
+    async (key) => {
+      await expect(
+        mailer({ ...gmailSettings, [key]: " " }).send(
+          "guest@example.com",
+          data,
+        ),
+      ).rejects.toThrow(key);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(smtpMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects expired authorization without trying another provider or leaking credentials", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("private token response", { status: 400 }),
+    );
+    await expect(
+      mailer(gmailSettings).send("guest@example.com", data),
+    ).rejects.toThrow("could not be sent");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("Gmail authorization rejected: HTTP 400"),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(
+      /private token|gmail-secret|gmail-refresh-secret/,
+    );
+    expect(smtpMock).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403, 429, 500])(
+    "rejects Gmail HTTP %s without fallback",
+    async (status) => {
+      fetchMock
+        .mockResolvedValueOnce(tokenResponse())
+        .mockResolvedValueOnce(new Response("private response", { status }));
+      await expect(
+        mailer(gmailSettings).send("guest@example.com", data),
+      ).rejects.toThrow("could not be sent");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(smtpMock).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `Gmail invitation request rejected: HTTP ${status}`,
+        ),
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(
+        /private response|gmail-access-secret|private-token|guest@example/,
+      );
+    },
+  );
+
+  it("does not retry an ambiguous Gmail delivery timeout", async () => {
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse())
+      .mockRejectedValueOnce(
+        new DOMException("secret request contents", "TimeoutError"),
+      );
+    await expect(
+      mailer(gmailSettings).send("guest@example.com", data),
+    ).rejects.toThrow("could not be sent");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(smtpMock).not.toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(
+      "secret request contents",
+    );
+  });
+
+  it("requires an access token before sending", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("{}"));
+    await expect(
+      mailer(gmailSettings).send("guest@example.com", data),
+    ).rejects.toThrow("could not be sent");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires Gmail to confirm message acceptance", async () => {
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(new Response("{}"));
+    await expect(
+      mailer(gmailSettings).send("guest@example.com", data),
+    ).rejects.toThrow("could not be sent");
+  });
 });

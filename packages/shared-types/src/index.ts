@@ -32,6 +32,7 @@ export interface Participant {
 }
 export interface EventInvitation {
   _id: string;
+  inApp?: boolean;
   fullName: string;
   team?: Team;
   email?: string;
@@ -39,6 +40,20 @@ export interface EventInvitation {
   lastSentAt?: string;
   resendAvailableAt: string | null;
   sendCount: number;
+}
+export interface InboxInvitation {
+  _id: string;
+  inviterName: string;
+  event: {
+    _id: string;
+    title: string;
+    description: string;
+    team: Team;
+    startDate: string;
+    endDate: string;
+    timezone: string;
+    location?: string;
+  };
 }
 export interface WeddingEvent {
   _id: string;

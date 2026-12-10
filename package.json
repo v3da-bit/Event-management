@@ -12,6 +12,8 @@
     "seed": "npm run seed -w @everafter/backend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db": "node scripts/mongo.mjs",
+    "gmail:authorize": "node scripts/gmail-authorize.mjs",
+    "test:gmail-auth": "node --test scripts/gmail-authorize.test.mjs",
     "setup": "node scripts/setup.mjs",
     "test:e2e": "playwright test"
   },

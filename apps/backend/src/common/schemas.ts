@@ -106,6 +106,7 @@ export const InvitationSchema = new Schema(
     eventId: ref("Event"),
     email: { type: String, required: true },
     invitedBy: ref("User"),
+    inApp: { type: Boolean, default: false },
     deliveryStatus: {
       type: String,
       enum: ["SENDING", "SENT", "FAILED"],
@@ -119,6 +120,7 @@ export const InvitationSchema = new Schema(
   { timestamps: true },
 );
 InvitationSchema.index({ eventId: 1, email: 1 }, { unique: true });
+InvitationSchema.index({ email: 1, inApp: 1, acceptedAt: 1 });
 SessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const JobSchema = new Schema(
   {

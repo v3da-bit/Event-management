@@ -14,6 +14,7 @@ import { JwtService } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
 import { EventsService } from "./events.service";
 import { InvitationMailer } from "./invitation-mailer";
+import { validId } from "../auth/security";
 
 @Injectable()
 export class InvitationsService {
@@ -27,6 +28,82 @@ export class InvitationsService {
     private jwt: JwtService,
     private config: ConfigService,
   ) {}
+
+  async inviteInApp(eventId: string, address: string, actor: any) {
+    const event = await this.events.own(eventId, actor);
+    if (event.endDate <= new Date())
+      throw new BadRequestException("This event has ended");
+    const email = address.trim().toLowerCase();
+    const guest = await this.users.findOne({ email });
+    if (
+      guest &&
+      (await this.participants.exists({
+        eventId,
+        userId: guest._id,
+        active: true,
+      }))
+    )
+      throw new ConflictException("This user has already joined the event");
+    const update = {
+      $set: { inApp: true, invitedBy: actor._id },
+      $unset: { acceptedAt: 1 },
+    };
+    try {
+      await this.invitations.updateOne({ eventId, email }, update, {
+        upsert: true,
+      });
+    } catch (error: any) {
+      if (error.code !== 11000) throw error;
+      // A concurrent invite created the unique event/recipient row first.
+      await this.invitations.updateOne({ eventId, email }, update);
+    }
+    return { message: "In-app invitation sent" };
+  }
+
+  async inbox(actor: any) {
+    const rows = await this.invitations
+      .find({
+        email: actor.email.toLowerCase(),
+        inApp: true,
+        acceptedAt: { $exists: false },
+      })
+      .populate({
+        path: "eventId",
+        match: { deletedAt: null, endDate: { $gt: new Date() } },
+        select: "title description team startDate endDate timezone location",
+      })
+      .populate({ path: "invitedBy", select: "fullName" })
+      .sort({ createdAt: -1 })
+      .lean();
+    const joined = new Set(
+      (
+        await this.participants
+          .find({ userId: actor._id, active: true })
+          .distinct("eventId")
+      ).map(String),
+    );
+    return rows
+      .filter((row) => row.eventId && !joined.has(String(row.eventId._id)))
+      .map((row) => ({
+        _id: String(row._id),
+        inviterName: row.invitedBy?.fullName || "The event team",
+        event: row.eventId,
+      }));
+  }
+
+  async acceptInApp(id: string, actor: any) {
+    validId(id);
+    const invitation = await this.invitations.findOne({
+      _id: id,
+      inApp: true,
+      email: actor.email.toLowerCase(),
+    });
+    if (!invitation)
+      throw new BadRequestException(
+        "This invitation is not available for your account",
+      );
+    return this.acceptInvitation(invitation, actor);
+  }
 
   async invite(eventId: string, address: string, actor: any) {
     const event = await this.events.own(eventId, actor);
@@ -157,6 +234,7 @@ export class InvitationsService {
       return [
         {
           _id: String(row._id),
+          inApp: !!row.inApp,
           fullName: guest?.fullName || "Invited guest",
           team: guest?.team,
           ...(event.team === actor.team ? { email: row.email } : {}),
@@ -195,6 +273,10 @@ export class InvitationsService {
       throw new ForbiddenException(
         "Sign in with the email address that received this invitation",
       );
+    return this.acceptInvitation(invitation, actor);
+  }
+
+  private async acceptInvitation(invitation: any, actor: any) {
     const eventId = String(invitation.eventId);
     const event = await this.events.get(eventId);
     if (event.endDate <= new Date())

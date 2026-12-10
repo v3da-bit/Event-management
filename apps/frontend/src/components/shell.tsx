@@ -16,6 +16,7 @@ import {
   X,
   ArrowUpRight,
   ChevronRight,
+  Mail,
 } from "lucide-react";
 import { useAuth } from "./providers";
 import { api, json } from "@/lib/api";
@@ -26,6 +27,7 @@ const navigation = [
   { href: "/events", label: "All events", icon: Sparkles },
   { href: "/my-events", label: "My team events", icon: UsersRound },
   { href: "/joined-events", label: "Joined events", icon: Bookmark },
+  { href: "/invitations", label: "Invitations", icon: Mail },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
 ];
 export function Brand() {
