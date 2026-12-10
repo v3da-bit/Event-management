@@ -79,6 +79,22 @@ Render supplies `PORT`; the API listens on `0.0.0.0`. You do not need `BACKEND_U
 
 Wait for `https://YOUR-API.onrender.com/health` to return `{"status":"ok"}`. If it does not, check Atlas connectivity, environment variables and build logs.
 
+### Invitation email on Render Free
+
+Render Free [blocks outbound SMTP ports 25, 465 and 587](https://render.com/docs/free).
+Use the Resend HTTPS integration for invitations:
+
+1. Create a Resend account, [verify a domain you own](https://resend.com/domains), and create an API key with sending permission.
+2. In the Render backend's Environment settings, add `RESEND_API_KEY` and `EMAIL_FROM`, for example `Ever After <events@yourdomain.com>` (no surrounding quotes in the dashboard).
+3. Deploy the updated backend and resend an invitation after its one-minute cooldown.
+
+`EMAIL_FROM` must use your verified domain; your Gmail address cannot be the sender.
+For an initial test only, `Ever After <onboarding@resend.dev>` can send to the email address associated with your Resend account. Sending to other guests requires domain verification.
+
+When `RESEND_API_KEY` is set, the app uses HTTPS and ignores SMTP settings. Without it, the existing SMTP integration remains available for local development or paid hosting. A failed API request does not fall back to SMTP. Remove unused SMTP credentials from Render and revoke any exposed app password.
+
+Failures leave the invitation marked FAILED. Backend logs include the Resend HTTP status without email content or secrets: 401 indicates an API key problem; 403 can indicate sender/domain or account restrictions; 429 indicates a rate limit. Check the Resend dashboard for delivery details. Provider acceptance does not guarantee inbox delivery.
+
 ## 5. Finish Vercel environment setup and deploy
 
 Set these in Vercel's **Production** environment:
