@@ -79,6 +79,61 @@ Render supplies `PORT`; the API listens on `0.0.0.0`. You do not need `BACKEND_U
 
 Wait for `https://YOUR-API.onrender.com/health` to return `{"status":"ok"}`. If it does not, check Atlas connectivity, environment variables and build logs.
 
+### In-app invitations (no email setup required)
+
+The event invitation form defaults to **In-app invitation**. The owning team enters the guest's account email; the guest signs in and opens **Invitations** in the navigation to accept and join. New guests can register with the invited address and then see their invitations. No message is sent to their email inbox, and no Gmail, Resend, SMTP or DNS configuration is required.
+
+Only the matching account can view or accept an in-app invitation. Joined guests disappear from the pending list, repeated invitations share one record, and ended/deleted events are excluded. The optional **Email invitation** delivery method continues to use the providers below. Existing email-only invitations are not automatically converted; the host can send an in-app invitation to the same address.
+
+Deploy both the updated frontend and backend. The new optional invitation field and index are additive; no data migration is required.
+
+### Invitation email using Gmail API (no custom domain)
+
+Render Free can send through Gmail over HTTPS. This uses one app-owned sender account for all invitations; guests do not need to connect Gmail. Google Calendar authorization is independent.
+
+1. In [Google Cloud](https://console.cloud.google.com/), enable **Gmail API** in the project containing your OAuth client. You can reuse the existing Web application client by adding another redirect URI, or create a separate client/project for mail.
+2. Configure Google Auth Platform consent for the sending account. For a new sender-only project, Google documents **Personal** audience mode, which restricts authorization to the project creator and avoids the seven-day testing-token expiry. Do not change the existing Calendar project to a sender-only audience. If using an External project in Testing, add the sender as a test user; its Gmail authorization expires after seven days. For durable authorization, use the appropriate Personal or production setup and comply with any verification requirements shown by Google. Recipients do not need to be OAuth test users.
+3. Use a **Web application** OAuth client. Add this exact authorized redirect URI, retaining existing Calendar redirects:
+
+   ```text
+   http://127.0.0.1:53682/oauth2/callback
+   ```
+
+4. In your local `apps/backend/.env`, set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and `GMAIL_FROM` to the plain Gmail address you will authorize (for example `vedantkhamar975@gmail.com`). The client ID/secret must belong to the same client used for authorization. These variables are separate from Calendar settings even if you copy the same client credentials.
+5. From the repository root run `npm run gmail:authorize`. Open its URL in a browser on the same computer, sign in to the configured sending account, and grant the requested send permission. The helper uses a loopback callback, state and PKCE, checks the signed account identity, and saves the refresh token to `.local/gmail.env` with owner-only permissions. It does not send an email. The file is ignored by Git. For reauthorization, remove the old file first; the helper will not overwrite it.
+6. Copy these four values privately into **Render → backend → Environment**:
+
+   ```dotenv
+   GMAIL_CLIENT_ID=your_oauth_client_id
+   GMAIL_CLIENT_SECRET=your_oauth_client_secret
+   GMAIL_REFRESH_TOKEN=token_from_local_gmail_env
+   GMAIL_FROM=vedantkhamar975@gmail.com
+   ```
+
+7. Deploy the updated backend, then send an invitation to a guest you intend to invite. Unlike Resend’s test sender, Gmail API can send to other recipients, subject to Gmail account limits. Check the sender’s Sent folder and the recipient’s inbox/spam folder.
+
+A nonempty `GMAIL_REFRESH_TOKEN` selects Gmail before Resend or SMTP. The app requires the other Gmail fields and never falls back to another provider after a failed send. Remove obsolete Resend/SMTP secrets from Render after switching. `EMAIL_FROM` and `SMTP_FROM` do not control Gmail delivery.
+
+The helper requests Gmail send permission plus OpenID/email to verify the sender, not inbox access. Keep tokens and client secrets private. A Gmail authorization HTTP 400 can indicate an expired/revoked refresh token; rerun the helper. A delivery HTTP 403 can indicate the Gmail API is disabled, missing send permission, or an account restriction. Account limits still apply; this is intended for small-volume invitations, not bulk mail. Provider acceptance is not an inbox-delivery guarantee.
+
+References: [Gmail sending API](https://developers.google.com/workspace/gmail/api/guides/sending), [Google audience settings and token lifetime](https://support.google.com/cloud/answer/15549945).
+
+### Alternative: invitation email using Resend
+
+Render Free [blocks outbound SMTP ports 25, 465 and 587](https://render.com/docs/free).
+Use the Resend HTTPS integration for invitations:
+
+1. Create a Resend account, [verify a domain you own](https://resend.com/domains), and create an API key with sending permission.
+2. In the Render backend's Environment settings, add `RESEND_API_KEY` and `EMAIL_FROM`, for example `Ever After <events@yourdomain.com>` (no surrounding quotes in the dashboard).
+3. Deploy the updated backend and resend an invitation after its one-minute cooldown.
+
+`EMAIL_FROM` must use your verified domain; your Gmail address cannot be the sender.
+For an initial test only, `Ever After <onboarding@resend.dev>` can send to the email address associated with your Resend account. Sending to other guests requires domain verification.
+
+When Gmail is unset and `RESEND_API_KEY` is set, the app uses Resend HTTPS and ignores SMTP settings. Without it, the existing SMTP integration remains available for local development or paid hosting. A failed API request does not fall back to SMTP. Remove unused SMTP credentials from Render and revoke any exposed app password.
+
+Failures leave the invitation marked FAILED. Backend logs include the Resend HTTP status without email content or secrets: 401 indicates an API key problem; 403 can indicate sender/domain or account restrictions; 429 indicates a rate limit. Check the Resend dashboard for delivery details. Provider acceptance does not guarantee inbox delivery.
+
 ## 5. Finish Vercel environment setup and deploy
 
 Set these in Vercel's **Production** environment:

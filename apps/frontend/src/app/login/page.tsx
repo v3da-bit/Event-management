@@ -1,4 +1,11 @@
 import { AuthForm } from "@/components/auth-form";
-export default function Page() {
-  return <AuthForm />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  return (
+    <AuthForm returnTo={next === "/invitations/join" ? next : undefined} />
+  );
 }

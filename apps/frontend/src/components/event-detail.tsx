@@ -35,6 +35,7 @@ import { Field } from "./auth-form";
 import { ImageUpload } from "./image-upload";
 import { LocationPicker, LocationLink } from "./location-picker";
 import { LocationPin } from "@everafter/shared-types";
+import { EventInvitations } from "./event-invitations";
 
 function reminderLabel(m: number): string {
   if (m === 0) return "No reminder";
@@ -57,6 +58,7 @@ export function EventDetail({ id }: { id: string }) {
     queryKey: ["participants", id],
     queryFn: () => api<Participant[]>(`/events/${id}/participants`),
     enabled: !!event.data,
+    refetchInterval: 15000,
   });
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [itemOpen, setItemOpen] = useState(false);
@@ -351,11 +353,13 @@ export function EventDetail({ id }: { id: string }) {
               <section className="panel">
                 <h3>
                   <UsersRound size={18} />
-                  The people who make it special
+                  Joined users
                 </h3>
                 <p className="muted text-sm mb-5">
-                  {e.participantCount} people joining the celebration
+                  {people.data?.length ?? e.participantCount} people joining the
+                  celebration
                 </p>
+                {people.isError && <p role="alert">{people.error.message}</p>}
                 {people.data?.map((p) => (
                   <div className="person" key={p._id}>
                     <span
@@ -372,6 +376,11 @@ export function EventDetail({ id }: { id: string }) {
                   </div>
                 ))}
               </section>
+              <EventInvitations
+                eventId={id}
+                canInvite={own}
+                ended={Date.parse(e.endDate) <= Date.now()}
+              />
               {e.joined && (
                 <section className="panel sync-panel">
                   <Check size={20} />

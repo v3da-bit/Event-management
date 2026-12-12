@@ -44,6 +44,7 @@ export function JoinButton({
       client.invalidateQueries({ queryKey: ["events"] });
       client.invalidateQueries({ queryKey: ["event", event._id] });
       client.invalidateQueries({ queryKey: ["participants", event._id] });
+      client.invalidateQueries({ queryKey: ["invitations", event._id] });
       client.invalidateQueries({ queryKey: ["reminders"] });
       toast.success(
         event.joined ? "You left the event" : "You’re on the guest list!",

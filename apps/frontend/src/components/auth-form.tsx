@@ -18,7 +18,13 @@ const schema = z.object({
   team: z.enum(["GROOM", "BRIDE"]),
 });
 type Values = z.infer<typeof schema>;
-export function AuthForm({ register = false }: { register?: boolean }) {
+export function AuthForm({
+  register = false,
+  returnTo,
+}: {
+  register?: boolean;
+  returnTo?: "/invitations/join";
+}) {
   const router = useRouter();
   const client = useQueryClient();
   const form = useForm<Values>({
@@ -63,9 +69,13 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             : { email: data.email, password: data.password },
         ),
       );
+      await client.cancelQueries();
+      client.removeQueries({
+        predicate: (query) => query.queryKey[0] !== "me",
+      });
       client.setQueryData(["me"], user);
       toast.success(register ? "Welcome to your next chapter" : "Welcome back");
-      router.push("/dashboard");
+      router.push(returnTo || "/dashboard");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -88,6 +98,13 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             <br />
             plans, and moments that mean everything.
           </p>
+          {returnTo && (
+            <p className="permission-note">
+              Use the email address that received your invitation. You’ll join
+              the event after{" "}
+              {register ? "creating your account" : "signing in"}.
+            </p>
+          )}
           <div className="story-divider" />
           <span className="story-small">
             <Heart size={16} /> Made with love. Planned together.
@@ -202,7 +219,9 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             {register
               ? "Already part of the celebration?"
               : "New to the celebration?"}{" "}
-            <Link href={register ? "/login" : "/register"}>
+            <Link
+              href={`${register ? "/login" : "/register"}${returnTo ? "?next=/invitations/join" : ""}`}
+            >
               {register ? "Sign in" : "Create an account"}
             </Link>
           </p>

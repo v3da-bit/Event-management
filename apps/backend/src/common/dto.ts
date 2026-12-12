@@ -45,6 +45,18 @@ export class LoginDto {
   @ApiProperty({ type: String, format: "email" }) @IsEmail() email: string;
   @ApiProperty({ type: String }) @IsString() @MaxLength(128) password: string;
 }
+export class InviteDto {
+  @ApiProperty({ type: String, format: "email" })
+  @IsEmail()
+  @MaxLength(254)
+  email: string;
+}
+export class AcceptInvitationDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2048)
+  token: string;
+}
 export class ProfileDto {
   @ValidateIf((_object, value) => value !== undefined)
   @ApiProperty({ type: String })

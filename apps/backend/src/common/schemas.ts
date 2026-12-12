@@ -46,7 +46,11 @@ export const EventSchema = new Schema(
     timezone: { type: String, default: "Asia/Kolkata" },
     location: String,
     locationPin: { type: LocationPinSchema, default: null },
-    reminderMinutes: { type: Number, default: 1440, enum: [0, 15, 60, 1440, 10080] },
+    reminderMinutes: {
+      type: Number,
+      default: 1440,
+      enum: [0, 15, 60, 1440, 10080],
+    },
     coverImage: String,
     createdBy: ref("User"),
     deletedAt: Date,
@@ -98,6 +102,26 @@ export const SessionSchema = new Schema(
   },
   { timestamps: true },
 );
+export const InvitationSchema = new Schema(
+  {
+    eventId: ref("Event"),
+    email: { type: String, required: true },
+    invitedBy: ref("User"),
+    inApp: { type: Boolean, default: false },
+    deliveryStatus: {
+      type: String,
+      enum: ["SENDING", "SENT", "FAILED"],
+      default: "FAILED",
+    },
+    lastAttemptAt: Date,
+    lastSentAt: Date,
+    sendCount: { type: Number, default: 0 },
+    acceptedAt: Date,
+  },
+  { timestamps: true },
+);
+InvitationSchema.index({ eventId: 1, email: 1 }, { unique: true });
+InvitationSchema.index({ email: 1, inApp: 1, acceptedAt: 1 });
 SessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const JobSchema = new Schema(
   {
@@ -118,6 +142,7 @@ export const models = [
   { name: "Participant", schema: ParticipantSchema },
   { name: "Session", schema: SessionSchema },
   { name: "SyncJob", schema: JobSchema },
+  { name: "Invitation", schema: InvitationSchema },
 ];
 export function objectId(value: string) {
   return new Types.ObjectId(value);

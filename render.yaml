@@ -37,5 +37,10 @@ services:
 # Optional integrations: add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 # GOOGLE_REDIRECT_URI, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and
 # CLOUDINARY_API_SECRET in the Render environment dashboard when ready.
+# Invitations on Free without a domain: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET,
+# GMAIL_REFRESH_TOKEN and GMAIL_FROM. See docs/DEPLOYMENT.md for authorization.
+# Alternative on Free: RESEND_API_KEY and EMAIL_FROM (verified domain).
+# SMTP on paid instances: add SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER,
+# SMTP_PASSWORD and SMTP_FROM to the backend environment.
 # GOOGLE_REDIRECT_URI must use the VERCEL origin + /api/google-calendar/callback.
 # The encryption key must be 64 hex characters (see docs/DEPLOYMENT.md).
