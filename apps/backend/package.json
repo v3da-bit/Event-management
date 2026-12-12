@@ -5,6 +5,7 @@
     "dev": "npm run build && concurrently \"tsc -w -p tsconfig.json --preserveWatchOutput\" \"node --watch dist/main.js\"",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
+    "admin": "tsx src/admin.ts",
     "seed": "tsx src/seed.ts",
     "test": "jest --runInBand",
     "typecheck": "tsc --noEmit"

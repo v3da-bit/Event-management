@@ -150,7 +150,7 @@ export function EventForm({ id }: { id?: string }) {
         <Loading />
       ) : event.isError ? (
         <p role="alert">{event.error.message}</p>
-      ) : id && event.data?.team !== user?.team ? (
+      ) : id && !user?.isAdmin && event.data?.team !== user?.team ? (
         <p role="alert">Only this event’s team can edit it.</p>
       ) : savedId && remaining.length ? (
         <div className="panel">
@@ -311,7 +311,7 @@ export function EventForm({ id }: { id?: string }) {
               <h3>Planned by your people.</h3>
               <p>
                 This event belongs to Team{" "}
-                {user?.team === "GROOM" ? "Groom" : "Bride"}. Your teammates can
+                {(event.data?.team ?? user?.team) === "GROOM" ? "Groom" : "Bride"}. Members of that team can
                 help manage it, and both families can join the celebration.
               </p>
               <p>

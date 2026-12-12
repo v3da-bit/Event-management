@@ -131,7 +131,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
             <span>
               {user.fullName}
-              <small>Team {user.team === "GROOM" ? "Groom" : "Bride"}</small>
+              <small>{user.isAdmin && "Admin · "}Team {user.team === "GROOM" ? "Groom" : "Bride"}</small>
             </span>
             <ChevronRight size={15} />
           </Link>

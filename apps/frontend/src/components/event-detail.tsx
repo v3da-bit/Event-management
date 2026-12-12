@@ -137,7 +137,7 @@ export function EventDetail({ id }: { id: string }) {
     onSettled: refresh,
   });
   const e = event.data;
-  const own = e?.team === user?.team;
+  const own = user?.isAdmin || e?.team === user?.team;
   return (
     <Shell>
       {event.isPending ? (

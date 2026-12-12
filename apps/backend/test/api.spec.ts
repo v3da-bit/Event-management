@@ -305,6 +305,29 @@ describe("Wedding API with real MongoDB", () => {
     await call("delete", `/events/${eventId}`, bride).expect(403);
     await call("get", `/events/${brideEvent}`, groom).expect(200);
   });
+  it("allows admins to manage and delete past events across teams", async () => {
+    const users = app.get<Model<any>>(getModelToken("User"));
+    const account = { email: "bride@test.com" };
+    await call("patch", "/users/me", bride).send({ isAdmin: true }).expect(400);
+    const created = await call("post", "/events", groom).send({
+      ...dto,
+      startDate: "2020-02-15T04:30:00Z",
+      endDate: "2020-02-15T07:30:00Z",
+    }).expect(201);
+    const path = `/events/${created.body._id}`;
+    await call("delete", path, bride).expect(403);
+    await users.updateOne(account, { isAdmin: true });
+    try {
+      expect((await call("get", "/users/me", bride)).body.isAdmin).toBe(true);
+      await call("patch", path, bride).send({ title: "Reception" }).expect(200);
+      await call("post", path + "/wishlist", bride).send({ title: "Photos" }).expect(201);
+      await call("delete", path, bride).expect(200);
+      await call("get", path, groom).expect(404);
+    } finally {
+      await users.updateOne(account, { isAdmin: false });
+    }
+    await call("delete", `/events/${eventId}`, bride).expect(403);
+  });
   it("enforces wishlist ownership and records completion/reopening", async () => {
     const item = await call("post", `/events/${eventId}/wishlist`, groom)
       .send({ title: "Book photographer", description: "For the ceremony" })

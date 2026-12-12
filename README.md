@@ -27,13 +27,19 @@ SEED_PASSWORD='ChooseYourOwnStrongPassword123' npm run seed
 
 Seed creates Aarav (`aarav@example.com`, Groom) and Ananya (`ananya@example.com`, Bride), six February 2027 celebrations, wishlists, and participants. Sign in using your chosen `SEED_PASSWORD`. Existing users and events are preserved. Seed photos use external Unsplash URLs; events without photos have built-in decorative covers. No demo credentials or simulated API responses are used by the UI.
 
+## Event administrators
+
+Verify the existing account and the target database in `apps/backend/.env`. From the repository root, run `npm run admin -- grant person@example.com` with the account email. Use `npm run admin -- revoke person@example.com` to remove access. The API checks the role on every request. Refresh the browser to update the controls.
+
+Admins can edit and delete both teams’ events and manage their wishlists. New events belong to the creator’s team. Personal accounts and calendar connections remain private. To delete a completed event, filter events by **Past**, open the event, select the trash icon and confirm deletion. This also removes the wishlist and queues calendar cleanup.
+
 ## Features
 
 - Landing, registration, login, dashboard, all/own/joined events, detail/create/edit pages, month/week calendar, profile and settings.
-- Permanent team membership. Both teams browse and join any future event; only the owning team can modify events and wishlists. Checks run in backend services after JWT authentication.
+- Permanent team membership. Both teams browse and join any future event; the owning team and admins can modify events and wishlists. Checks run in backend services after JWT authentication.
 - HttpOnly cookie sessions, 15-minute access JWTs, hashed single-use 30-day refresh sessions, atomic refresh rotation, bcrypt passwords, auth rate limits, strict DTO validation, explicit trusted-origin checks for mutations, Helmet and restricted CORS.
 - Event search, team/date/period filters, pagination, timezone-aware creation and display, participant counts, creator auto-join, idempotent joins with a unique compound index.
-- Wishlist CRUD, image uploads/previews, optimistic completion with rollback, completion attribution and timestamps, pending/completed groups, read-only opposite-team tasks.
+- Wishlist CRUD, image uploads/previews, optimistic completion with rollback, completion attribution and timestamps, pending/completed groups, read-only opposite-team tasks for regular members.
 - Real Google OAuth consent, AES-256-GCM encrypted refresh tokens, persistent calendar job queue, retries/backoff, per-user event mappings, deterministic Google IDs, connect/reconnect/disconnect and pending event synchronization.
 - Cloudinary-backed uploads validate file contents, allow JPEG/PNG/WebP only, cap input at 5 MB and transform image dimensions.
 - Accessible dialog primitives, labeled forms/checkboxes, responsive sidebar, mobile navigation, loading/error/empty states, notifications and reduced-motion support.

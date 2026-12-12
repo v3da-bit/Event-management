@@ -25,7 +25,7 @@ export class EventsService {
   }
   async own(id: string, user: any) {
     const event = await this.get(id);
-    if (event.team !== user.team)
+    if (event.team !== user.team && user.isAdmin !== true)
       throw new ForbiddenException("Only the event’s team can manage it");
     return event;
   }
@@ -75,7 +75,7 @@ export class EventsService {
     validId(id);
     const event = await this.events.findById(id);
     if (!event) return { message: "Event deleted" };
-    if (event.team !== user.team)
+    if (event.team !== user.team && user.isAdmin !== true)
       throw new ForbiddenException("Only the event’s team can delete it");
     await this.events.updateOne({ _id: id }, { deletedAt: new Date() });
     await this.participants.updateMany(

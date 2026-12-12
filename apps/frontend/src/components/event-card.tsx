@@ -174,7 +174,7 @@ function CardManagement({ event }: { event: WeddingEvent }) {
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  if (user?.team !== event.team) return null;
+  if (!user?.isAdmin && user?.team !== event.team) return null;
   return (
     <div className="card-management">
       <Link

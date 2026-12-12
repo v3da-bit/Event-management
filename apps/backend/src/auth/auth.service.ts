@@ -92,6 +92,7 @@ export class AuthService {
       fullName: user.fullName,
       email: user.email,
       team: user.team,
+      isAdmin: user.isAdmin === true,
       profileImage: user.profileImage,
       googleCalendarConnected: user.googleCalendarConnected,
     };

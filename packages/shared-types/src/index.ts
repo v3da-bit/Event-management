@@ -8,6 +8,7 @@ export interface User {
   _id: string;
   fullName: string;
   email: string;
+  isAdmin: boolean;
   team: Team;
   profileImage?: string;
   googleCalendarConnected: boolean;

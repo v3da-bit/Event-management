@@ -15,6 +15,7 @@ export const UserSchema = new Schema(
   {
     fullName: { type: String, required: true },
     email: { type: String, unique: true, required: true },
+    isAdmin: { type: Boolean, default: false },
     passwordHash: { type: String, required: true, select: false },
     team: {
       type: String,

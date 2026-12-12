@@ -34,7 +34,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       return null;
     return this.users
       .findById(payload.sub)
-      .select("_id fullName email team profileImage googleCalendarConnected");
+      .select("_id fullName email team isAdmin profileImage googleCalendarConnected");
   }
 }
 @Injectable()
