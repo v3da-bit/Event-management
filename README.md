@@ -167,3 +167,7 @@ Dashboard counts use server-side aggregation over all visible records. Calendar 
 ## Requirements audit
 
 See [docs/REQUIREMENTS-AUDIT.md](docs/REQUIREMENTS-AUDIT.md) for the tested requirements, reproduced fixes, and remaining production reliability findings. Access JWTs now reference active database sessions, so logout and password changes revoke access immediately. Google authorization failure is distinguished from explicit disconnection; reconnecting restores pending synchronization.
+
+## In-app user guide
+
+Select the **About this app** info icon in the top bar to open `/about`: an illustrated guide to the workspace, event lifecycle, team permissions, invitations, wishlists, reminders and calendar connections. Screenshots use fictional example data. See [Application workflow and guide maintenance](docs/APPLICATION-GUIDE.md) for implementation details and screenshot refresh instructions.
