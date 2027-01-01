@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   Mail,
+  Info,
 } from "lucide-react";
 import { useAuth } from "./providers";
 import { api, json } from "@/lib/api";
@@ -147,6 +148,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span>
               {path.startsWith("/events/")
                 ? "Event planning"
+                : path === "/about" ? "About this app"
                 : navigation.find((n) => n.href === path)?.label || "Account"}
             </span>
           </div>
@@ -154,6 +156,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="together">
               <span /> Better, together
             </span>
+            <Link
+              href="/about"
+              className="about-icon"
+              aria-label="About this app"
+              title="About this app · User guide"
+              aria-current={path === "/about" ? "page" : undefined}
+            >
+              <Info size={19} aria-hidden="true" />
+            </Link>
             <Link
               href="/profile"
               className={`avatar small ${user.team.toLowerCase()}`}
