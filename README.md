@@ -29,9 +29,15 @@ Seed creates Aarav (`aarav@example.com`, Groom) and Ananya (`ananya@example.com`
 
 ## Event administrators
 
-Verify the existing account and the target database in `apps/backend/.env`. From the repository root, run `npm run admin -- grant person@example.com` with the account email. Use `npm run admin -- revoke person@example.com` to remove access. The API checks the role on every request. Refresh the browser to update the controls.
+**Choose the hosting team.** On **Create event**, admins can choose **Team Groom** or **Team Bride**. Each event has one permanent hosting team. The default is the creator’s team. Creating an event for the other team still adds the creator as a participant and leaves their own team unchanged. Regular members create events for their own team.
 
-Admins can edit and delete both teams’ events and manage their wishlists. New events belong to the creator’s team. Personal accounts and calendar connections remain private. To delete a completed event, filter events by **Past**, open the event, select the trash icon and confirm deletion. This also removes the wishlist and queues calendar cleanup.
+**Give someone admin access.** Existing command-line admins are access managers. Open **Settings → Admin access**, enter a registered email and select **Find account**. Verify the person’s name, email and team before selecting **Grant admin access**. Repeat for each additional person. Under **Current admins**, use **Remove access** to revoke an individual grant. The API checks permissions on each request. Refresh the browser to update the controls.
+
+Event admins added in Settings can create, edit and delete both teams’ events and manage their wishlists and invitations. Only access managers can grant or remove event admin access. Personal calendars stay private.
+
+**Set up an access manager.** Verify the registered account and the target database in `apps/backend/.env`. From the repository root, run `npm run admin -- grant person@example.com` with that account’s email. To remove a manager’s admin access, run `npm run admin -- revoke person@example.com`. This leaves other accounts’ grants in place.
+
+To delete a completed event, filter events by **Past**, open the event, select the trash icon and confirm deletion. This also removes the wishlist and queues calendar cleanup.
 
 ## Features
 
@@ -64,7 +70,7 @@ Create a Cloudinary account and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY
 
 ## Email invitations
 
-The event's owning team can invite anyone by email from **Invited users** on the event page. Guests can belong to either team or register a new account. Invitations never change a user's team or grant event-editing permissions.
+The event's owning team and admins can invite anyone by email from **Invited users** on the event page. Guests can belong to either team or register a new account. Invitations never change a user's team or grant event-editing permissions.
 
 Set these backend environment values, then restart the API:
 
@@ -115,12 +121,13 @@ The authenticated browser check uses the seeded Groom account and creates/delete
 
 ## API contract
 
-Responses are JSON objects, resource documents or arrays. Event collections return `{ items, total, page, limit }`. Errors use Nest's `{ statusCode, message, error }` format; validation messages are arrays. IDs must be 24-character MongoDB ObjectIds. Dates must include a UTC `Z` or explicit offset. Unknown DTO properties are rejected, including attempted team overrides. `PATCH .../toggle` accepts the desired `{ isCompleted: boolean }` rather than a blind toggle, so concurrent/repeated requests have predictable results.
+Responses are JSON objects, resource documents or arrays. Event collections return `{ items, total, page, limit }`. Errors use Nest's `{ statusCode, message, error }` format; validation messages are arrays. IDs must be 24-character MongoDB ObjectIds. Dates must include a UTC `Z` or explicit offset. Unknown DTO properties are rejected. Only admins can include `team` (`GROOM` or `BRIDE`) in `POST /events`. Event and profile updates reject `team`. `PATCH .../toggle` accepts the desired `{ isCompleted: boolean }` rather than a blind toggle, so concurrent/repeated requests have predictable results.
 
 | Resource      | Endpoints                                                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Auth          | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/refresh`; `GET /auth/me`                                      |
 | User          | `GET /users/me`; `PATCH /users/me`, `/users/me/password`                                                                   |
+| Admin access  | Managers only. `GET /users/admins`, `POST /users/admins/lookup` with `{ email }`, `PATCH /users/admins/:id` with `{ isAdmin }` |
 | Events        | `GET/POST /events`; `GET /events/my-team`, `/events/joined`, `/events/summary`; `GET/PATCH/DELETE /events/:id`             |
 | Wishlist      | `GET/POST /events/:eventId/wishlist`; `PATCH/DELETE .../:itemId`; `PATCH .../:itemId/toggle`                               |
 | Participation | `POST /events/:id/join`; `DELETE /events/:id/leave`; `GET /events/:id/participants`                                        |

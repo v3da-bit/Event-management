@@ -14,7 +14,7 @@ async function main() {
     const isAdmin = action === "grant";
     const result = await mongoose.model("User", UserSchema).updateOne(
       { email },
-      { $set: { isAdmin } },
+      { $set: { isAdmin }, $unset: { adminGrantedBy: 1 } },
     );
     if (!result.matchedCount) throw new Error("Account not found");
     console.log(`Admin access ${isAdmin ? "enabled" : "disabled"} for ${email}`);

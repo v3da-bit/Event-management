@@ -16,7 +16,7 @@ import { Field } from "./auth-form";
 import { Button } from "./ui/button";
 import { ImageUpload } from "./image-upload";
 import { LocationPicker } from "./location-picker";
-import { LocationPin } from "@everafter/shared-types";
+import type { LocationPin, Team } from "@everafter/shared-types";
 const schema = z
   .object({
     title: z.string().trim().min(1, "Give your moment a name").max(150),
@@ -55,6 +55,9 @@ export function EventForm({ id }: { id?: string }) {
   const router = useRouter();
   const client = useQueryClient();
   const { user } = useAuth();
+  const [selectedTeam, setSelectedTeam] = useState<Team>();
+  const canChooseTeam = !id && user?.isAdmin;
+  const team = canChooseTeam ? selectedTeam ?? user.team : user?.team;
   const [locationPin, setLocationPin] = useState<LocationPin | null>(null);
   const [reminderMinutes, setReminderMinutes] = useState<number>(1440);
   const [items, setItems] = useState<string[]>([]);
@@ -105,6 +108,7 @@ export function EventForm({ id }: { id?: string }) {
       const end = fromZonedTime(values.endDate, values.timezone);
       const dto = {
         ...values,
+        ...(canChooseTeam ? { team } : {}),
         startDate: start.toISOString(),
         endDate: end.toISOString(),
         coverImage: values.coverImage || null,
@@ -167,6 +171,22 @@ export function EventForm({ id }: { id?: string }) {
         <form className="event-form-layout" onSubmit={form.handleSubmit(save)}>
           <div className="panel form-panel">
             <h2>The details that matter</h2>
+            {canChooseTeam && (
+              <div className="mb-5">
+                <Field label="Hosting team">
+                  <select
+                    value={team}
+                    onChange={(e) => setSelectedTeam(e.target.value as Team)}
+                  >
+                    <option value="GROOM">Team Groom</option>
+                    <option value="BRIDE">Team Bride</option>
+                  </select>
+                </Field>
+                <p className="muted text-sm -mt-3">
+                  This team can manage the event and its wishlist. You can’t change the team after saving.
+                </p>
+              </div>
+            )}
             <Field
               label="Event title"
               error={form.formState.errors.title?.message}
@@ -311,7 +331,7 @@ export function EventForm({ id }: { id?: string }) {
               <h3>Planned by your people.</h3>
               <p>
                 This event belongs to Team{" "}
-                {(event.data?.team ?? user?.team) === "GROOM" ? "Groom" : "Bride"}. Members of that team can
+                {(event.data?.team ?? team) === "GROOM" ? "Groom" : "Bride"}. Members of that team can
                 help manage it, and both families can join the celebration.
               </p>
               <p>

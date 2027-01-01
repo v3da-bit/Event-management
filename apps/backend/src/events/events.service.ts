@@ -47,10 +47,12 @@ export class EventsService {
     }
   }
   async create(dto: EventDto, user: any) {
+    if (dto.team !== undefined && user.isAdmin !== true)
+      throw new BadRequestException("Only admins can choose the event team");
     this.dates(dto);
     const event = await this.events.create({
       ...dto,
-      team: user.team,
+      team: dto.team ?? user.team,
       createdBy: user._id,
     });
     const participation = await this.participants.create({

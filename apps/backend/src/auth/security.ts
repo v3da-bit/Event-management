@@ -34,11 +34,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       return null;
     return this.users
       .findById(payload.sub)
-      .select("_id fullName email team isAdmin profileImage googleCalendarConnected");
+      .select("_id fullName email team isAdmin adminGrantedBy profileImage googleCalendarConnected");
   }
 }
 @Injectable()
 export class JwtGuard extends AuthGuard("jwt") {}
+// Existing and CLI-provisioned admins can delegate event access.
+export function canManageAdmins(user: any): boolean {
+  return user.isAdmin === true && !user.adminGrantedBy;
+}
+@Injectable()
+export class AdminManagerGuard implements CanActivate {
+  canActivate(ctx: ExecutionContext) {
+    return canManageAdmins(ctx.switchToHttp().getRequest().user);
+  }
+}
 @Injectable()
 export class OriginGuard implements CanActivate {
   constructor(private config: ConfigService) {}

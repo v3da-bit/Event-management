@@ -9,10 +9,15 @@ export interface User {
   fullName: string;
   email: string;
   isAdmin: boolean;
+  canManageAdmins: boolean;
   team: Team;
   profileImage?: string;
   googleCalendarConnected: boolean;
 }
+export type AdminAccount = Pick<
+  User,
+  "_id" | "fullName" | "email" | "team" | "isAdmin" | "canManageAdmins"
+>;
 export interface WishlistItem {
   _id: string;
   eventId: string;

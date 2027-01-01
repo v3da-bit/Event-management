@@ -17,6 +17,7 @@ import { Field } from "./auth-form";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { ImageUpload } from "./image-upload";
+import { AdminAccess } from "./admin-access";
 export function Account({ settings = false }: { settings?: boolean }) {
   const { user } = useAuth();
   const client = useQueryClient();
@@ -84,6 +85,7 @@ export function Account({ settings = false }: { settings?: boolean }) {
         }
       />
       <div className="account-grid">
+        {settings && user?.canManageAdmins && <AdminAccess userId={user._id} />}
         <section className="panel form-panel">
           <h2>{settings ? "Google Calendar" : "Your profile"}</h2>
           {!settings ? (

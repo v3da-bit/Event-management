@@ -45,11 +45,15 @@ export class LoginDto {
   @ApiProperty({ type: String, format: "email" }) @IsEmail() email: string;
   @ApiProperty({ type: String }) @IsString() @MaxLength(128) password: string;
 }
-export class InviteDto {
+export class EmailDto {
   @ApiProperty({ type: String, format: "email" })
   @IsEmail()
   @MaxLength(254)
   email: string;
+}
+export class InviteDto extends EmailDto {}
+export class AdminAccessDto {
+  @ApiProperty({ type: Boolean }) @IsBoolean() isAdmin: boolean;
 }
 export class AcceptInvitationDto {
   @IsString()
@@ -85,7 +89,7 @@ export class LocationPinDto {
   @IsNumber() @Min(-90) @Max(90) lat: number;
   @IsNumber() @Min(-180) @Max(180) lng: number;
 }
-export class EventDto {
+class EventFieldsDto {
   @ApiProperty({ type: String })
   @IsString()
   @MinLength(1)
@@ -130,7 +134,13 @@ export class EventDto {
   @IsUrl({ protocols: ["https"], require_protocol: true })
   coverImage?: string | null;
 }
-export class UpdateEventDto extends PartialType(EventDto, {
+export class EventDto extends EventFieldsDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @ApiProperty({ enum: ["GROOM", "BRIDE"], required: false, description: "Admins only" })
+  @IsIn(["GROOM", "BRIDE"])
+  team?: "GROOM" | "BRIDE";
+}
+export class UpdateEventDto extends PartialType(EventFieldsDto, {
   skipNullProperties: false,
 }) {}
 export class WishlistDto {

@@ -490,6 +490,67 @@ describe("Wedding API with real MongoDB", () => {
     ).expect(200);
     await call("delete", `/events/${event.body._id}`, auth).expect(200);
   });
+  it("delegates both teams to multiple admins and revokes each independently", async () => {
+    const users = app.get<Model<any>>(getModelToken("User"));
+    const registered = await call("post", "/auth/register")
+      .send({ fullName: "Manager", email: "manager@test.com", password, team: "GROOM" })
+      .expect(201);
+    const manager = cookies(registered);
+    const managerId = registered.body._id;
+    const base = "/users/admins";
+    const lookup = (email: string, auth = manager) =>
+      call("post", base + "/lookup", auth).send({ email });
+    const change = (id: string, isAdmin: boolean, auth = manager) =>
+      call("patch", base + "/" + id, auth).send({ isAdmin });
+    await call("get", base).expect(401);
+    await call("get", base, manager).expect(403);
+    await lookup("bride@test.com").expect(403);
+    await change(managerId, true).expect(403);
+    await users.updateOne({ _id: managerId }, { isAdmin: true });
+    const created: string[] = [];
+    try {
+      await lookup("missing@test.com").expect(404);
+      await change(managerId, false).expect(403);
+      const first = (await lookup("BRIDE@test.com").expect(200)).body;
+      const second = (await lookup("groom@test.com").expect(200)).body;
+      expect(first).toEqual({
+        _id: expect.any(String), email: "bride@test.com", fullName: "Test Bride",
+        team: "BRIDE", isAdmin: false, canManageAdmins: false,
+      });
+      await call("patch", base + "/" + first._id, manager)
+        .send({ isAdmin: "true" }).expect(400);
+      await change(first._id, true).expect(200);
+      await change(second._id, true).expect(200);
+      expect((await call("get", base, manager).expect(200)).body).toHaveLength(3);
+      expect((await call("get", "/auth/me", bride)).body).toMatchObject({
+        team: "BRIDE", isAdmin: true, canManageAdmins: false,
+      });
+      await call("get", base, bride).expect(403);
+      await change(second._id, false, bride).expect(403);
+      for (const team of ["GROOM", "BRIDE"]) {
+        const event = await call("post", "/events", bride)
+          .send({ ...dto, team }).expect(201);
+        const path = "/events/" + event.body._id;
+        created.push(path);
+        expect(event.body).toMatchObject({ team, createdBy: first._id, joined: true });
+        await call("patch", path, manager).send({ team: "GROOM" }).expect(400);
+      }
+      for (const team of ["BOTH", null])
+        await call("post", "/events", groom).send({ ...dto, team }).expect(400);
+      await change(first._id, false).expect(200);
+      await call("post", "/events", bride).send({ ...dto, team: "GROOM" }).expect(400);
+      await call("patch", created[0], bride).send({ title: "Blocked" }).expect(403);
+      await call("patch", created[1], groom).send({ title: "Still an admin" }).expect(200);
+      await change(second._id, false).expect(200);
+      await call("patch", created[1], groom).send({ title: "Blocked" }).expect(403);
+    } finally {
+      for (const path of created) await call("delete", path, manager);
+      await users.updateMany(
+        { $or: [{ _id: managerId }, { adminGrantedBy: managerId }] },
+        { $set: { isAdmin: false }, $unset: { adminGrantedBy: 1 } },
+      );
+    }
+  });
   it("rejects cross-event wishlist IDs and invalid filter pagination", async () => {
     const first = await call("post", "/events", groom).send(dto).expect(201);
     const second = await call("post", "/events", groom).send(dto).expect(201);

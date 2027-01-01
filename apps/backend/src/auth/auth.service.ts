@@ -11,6 +11,7 @@ import { ConfigService } from "@nestjs/config";
 import { hash, compare } from "bcryptjs";
 import { createHash, randomUUID } from "crypto";
 import { RegisterDto, LoginDto, ProfileDto, PasswordDto } from "../common/dto";
+import { canManageAdmins } from "./security";
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 @Injectable()
@@ -93,6 +94,7 @@ export class AuthService {
       email: user.email,
       team: user.team,
       isAdmin: user.isAdmin === true,
+      canManageAdmins: canManageAdmins(user),
       profileImage: user.profileImage,
       googleCalendarConnected: user.googleCalendarConnected,
     };
